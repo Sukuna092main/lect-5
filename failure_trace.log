@@ -1,0 +1,112 @@
+=== SCENARIO 1: ALL VOTE COMMIT (tx=101) ===
+client> run 101 (rc=0): {'ok': True, 'state': 'GLOBAL_COMMIT', 'pending': []}
+
+=== SCENARIO 2: PARTICIPANT P3 VOTE_ABORT (tx=102) ===
+client> run 102 (rc=0): {'ok': True, 'state': 'GLOBAL_ABORT', 'pending': []}
+
+=== SCENARIO 3: COORDINATOR CRASH BEFORE DECISION + REBOOT RECOVERY (tx=103) ===
+client> run 103 --crash before-decision (rc=1): ERROR: [WinError 10054] An existing connection was forcibly closed by the remote host
+--- coordinator stdout before reboot ---
+[coordinator] LISTENING 127.0.0.1:5200
+[coordinator] Tx 101: WAL START_2PC
+[coordinator] Tx 101: p1 -> VOTE_COMMIT
+[coordinator] Tx 101: p2 -> VOTE_COMMIT
+[coordinator] Tx 101: p3 -> VOTE_COMMIT
+[coordinator] Tx 101: WAL GLOBAL_COMMIT
+[coordinator] Tx 101: ACK from p1
+[coordinator] Tx 101: ACK from p2
+[coordinator] Tx 101: ACK from p3
+[coordinator] Tx 102: WAL START_2PC
+[coordinator] Tx 102: p1 -> VOTE_COMMIT
+[coordinator] Tx 102: p2 -> VOTE_COMMIT
+[coordinator] Tx 102: p3 -> VOTE_ABORT
+[coordinator] Tx 102: WAL GLOBAL_ABORT
+[coordinator] Tx 102: ACK from p1
+[coordinator] Tx 102: ACK from p2
+[coordinator] Tx 102: ACK from p3
+[coordinator] Tx 103: WAL START_2PC
+[coordinator] Tx 103: p1 -> VOTE_COMMIT
+[coordinator] Tx 103: p2 -> VOTE_COMMIT
+[coordinator] Tx 103: p3 -> VOTE_COMMIT
+[coordinator] CRASH before durable decision
+--- status while coordinator is DOWN (participants READY/BLOCKED) ---
+coordinator UNAVAILABLE: timed out
+p1 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'VOTE_COMMIT'}
+p2 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'VOTE_COMMIT'}
+p3 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'VOTE_COMMIT'}
+--- status after coordinator reboot recovery (resolved GLOBAL_ABORT) ---
+coordinator {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT'}
+p1 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT'}
+p2 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT'}
+p3 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT'}
+
+=== SCENARIO 4: COORDINATOR CRASH AFTER DECISION + REBOOT RECOVERY (tx=104) ===
+client> run 104 --crash after-decision (rc=1): ERROR: [WinError 10054] An existing connection was forcibly closed by the remote host
+--- coordinator stdout before reboot ---
+[coordinator] Tx 101: ACK from p1
+[coordinator] Tx 101: ACK from p2
+[coordinator] Tx 101: ACK from p3
+[coordinator] Tx 102: ACK from p1
+[coordinator] Tx 102: ACK from p2
+[coordinator] Tx 102: ACK from p3
+[coordinator] Tx 103: WAL GLOBAL_ABORT
+[coordinator] Tx 103: ACK from p1
+[coordinator] Tx 103: ACK from p2
+[coordinator] Tx 103: ACK from p3
+[coordinator] LISTENING 127.0.0.1:5200
+[coordinator] Tx 104: WAL START_2PC
+[coordinator] Tx 104: p1 -> VOTE_COMMIT
+[coordinator] Tx 104: p2 -> VOTE_COMMIT
+[coordinator] Tx 104: p3 -> VOTE_COMMIT
+[coordinator] Tx 104: WAL GLOBAL_COMMIT
+[coordinator] CRASH after durable decision, before broadcast
+--- status while coordinator is DOWN (participants READY/BLOCKED) ---
+coordinator UNAVAILABLE: timed out
+p1 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'VOTE_COMMIT'}
+p2 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'VOTE_COMMIT'}
+p3 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'VOTE_COMMIT'}
+--- status after coordinator reboot recovery (resolved GLOBAL_COMMIT) ---
+coordinator {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'GLOBAL_COMMIT'}
+p1 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'GLOBAL_COMMIT'}
+p2 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'GLOBAL_COMMIT'}
+p3 {'101': 'GLOBAL_COMMIT', '102': 'GLOBAL_ABORT', '103': 'GLOBAL_ABORT', '104': 'GLOBAL_COMMIT'}
+--- coordinator stdout after final reboot ---
+[coordinator] Tx 101: ACK from p1
+[coordinator] Tx 101: ACK from p2
+[coordinator] Tx 101: ACK from p3
+[coordinator] Tx 102: ACK from p1
+[coordinator] Tx 102: ACK from p2
+[coordinator] Tx 102: ACK from p3
+[coordinator] Tx 103: ACK from p1
+[coordinator] Tx 103: ACK from p2
+[coordinator] Tx 103: ACK from p3
+[coordinator] Tx 104: ACK from p1
+[coordinator] Tx 104: ACK from p2
+[coordinator] Tx 104: ACK from p3
+[coordinator] LISTENING 127.0.0.1:5200
+--- p1 stdout ---
+[p1] LISTENING 127.0.0.1:5201
+[p1] Tx 101: WAL VOTE_COMMIT
+[p1] Tx 101: WAL GLOBAL_COMMIT
+[p1] Tx 102: WAL VOTE_COMMIT
+[p1] Tx 102: WAL GLOBAL_ABORT
+[p1] Tx 103: WAL VOTE_COMMIT
+[p1] Tx 103: WAL GLOBAL_ABORT
+[p1] Tx 104: WAL VOTE_COMMIT
+[p1] Tx 104: WAL GLOBAL_COMMIT
+--- p2 stdout ---
+[p2] LISTENING 127.0.0.1:5202
+[p2] Tx 101: WAL VOTE_COMMIT
+[p2] Tx 101: WAL GLOBAL_COMMIT
+[p2] Tx 102: WAL VOTE_COMMIT
+[p2] Tx 102: WAL GLOBAL_ABORT
+[p2] Tx 103: WAL VOTE_COMMIT
+[p2] Tx 103: WAL GLOBAL_ABORT
+[p2] Tx 104: WAL VOTE_COMMIT
+[p2] Tx 104: WAL GLOBAL_COMMIT
+--- p3 stdout ---
+[p3] LISTENING 127.0.0.1:5203
+[p3] Tx 103: WAL VOTE_COMMIT
+[p3] Tx 103: WAL GLOBAL_ABORT
+[p3] Tx 104: WAL VOTE_COMMIT
+[p3] Tx 104: WAL GLOBAL_COMMIT
